@@ -112,7 +112,8 @@ def search():
         files, warnings = find_images(code, index)
         all_warnings.extend(warnings)
         for f in files:
-            results.append({"filename": f, "code": code})
+            actual_code = extract_code(f) or code
+            results.append({"filename": f, "code": actual_code})
 
     # Deduplicate while preserving order
     seen = set()
