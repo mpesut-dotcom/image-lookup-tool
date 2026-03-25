@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Finder</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f0f2f5;
+            color: #333;
+            min-height: 100vh;
+        }
+        .header {
+            background: #fff;
+            padding: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .header h1 { margin-bottom: 16px; font-size: 24px; }
+        .search-row {
+            display: flex;
+            gap: 12px;
+            align-items: stretch;
+        }
+        .search-row input {
+            flex: 1;
+            padding: 12px 16px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .search-row input:focus { border-color: #4a90d9; }
+        .btn {
+            padding: 12px 24px;
+            font-size: 15px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+        .btn-primary { background: #4a90d9; color: #fff; }
+        .btn-primary:hover { background: #357abd; }
+        .btn-green { background: #27ae60; color: #fff; }
+        .btn-green:hover { background: #1e8e4e; }
+        .btn-red { background: #e74c3c; color: #fff; font-size: 13px; padding: 8px 14px; }
+        .btn-red:hover { background: #c0392b; }
+        .btn-outline {
+            background: transparent;
+            color: #4a90d9;
+            border: 2px solid #4a90d9;
+            padding: 6px 14px;
+            font-size: 13px;
+        }
+        .btn-outline:hover { background: #4a90d9; color: #fff; }
+
+        .warnings {
+            max-width: 1200px;
+            margin: 12px auto 0;
+            padding: 0 24px;
+        }
+        .warning-box {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #856404;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .groups-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .group {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        }
+        .group-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .group-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .group-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        .image-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+        }
+        .image-card {
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #fafafa;
+            transition: box-shadow 0.2s;
+        }
+        .image-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .image-card img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            display: block;
+            cursor: pointer;
+        }
+        .image-card .info {
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .image-card .code-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+            font-size: 18px;
+        }
+
+        .instructions {
+            text-align: center;
+            padding: 80px 20px;
+            color: #aaa;
+            font-size: 18px;
+        }
+
+        /* Lightbox */
+        .lightbox {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .lightbox.active { display: flex; }
+        .lightbox img {
+            max-width: 90%;
+            max-height: 90%;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📷 Image Finder</h1>
+        <div class="search-row">
+            <input type="text" id="searchInput"
+                   placeholder="Enter codes separated by commas (e.g. 107, 1, 002)"
+                   autofocus>
+            <button class="btn btn-primary" onclick="doSearch()">Search</button>
+            <button class="btn btn-green" onclick="addToNewGroup()">+ Add as Group</button>
+        </div>
+    </div>
+
+    <div class="warnings" id="warnings"></div>
+
+    <div class="container">
+        <!-- Search results (ungrouped) -->
+        <div id="searchResults"></div>
+
+        <!-- Saved groups -->
+        <div id="groups"></div>
+
+        <div class="instructions" id="instructions">
+            Enter image codes above and press Search or Enter.<br>
+            Use <strong>+ Add as Group</strong> to save results as a downloadable group.
+        </div>
+    </div>
+
+    <!-- Lightbox -->
+    <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+        <img id="lightboxImg" src="" alt="">
+    </div>
+
+    <script>
+        let currentResults = [];
+        let groups = [];
+        let groupCounter = 0;
+
+        const searchInput = document.getElementById('searchInput');
+        searchInput.addEventListener('keydown', e => {
+            if (e.key === 'Enter') doSearch();
+        });
+
+        async function doSearch() {
+            const codes = searchInput.value.trim();
+            if (!codes) return;
+
+            const resp = await fetch('/search', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({codes})
+            });
+            const data = await resp.json();
+            currentResults = data.results;
+
+            // Show warnings
+            const warnDiv = document.getElementById('warnings');
+            warnDiv.innerHTML = data.warnings.map(w =>
+                `<div class="warning-box">⚠️ ${w}</div>`
+            ).join('');
+
+            renderSearchResults();
+            document.getElementById('instructions').style.display = 'none';
+        }
+
+        function renderSearchResults() {
+            const container = document.getElementById('searchResults');
+            if (currentResults.length === 0) {
+                container.innerHTML = '<div class="no-results">No images found for those codes.</div>';
+                return;
+            }
+
+            let html = `
+                <div class="groups-header">
+                    <h2>Search Results (${currentResults.length} images)</h2>
+                    <div class="group-actions">
+                        <button class="btn btn-green" onclick="addToNewGroup()">Save as Group</button>
+                    </div>
+                </div>
+                <div class="image-grid">
+            `;
+            for (const r of currentResults) {
+                html += imageCardHTML(r.filename, r.code);
+            }
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        function imageCardHTML(filename, code) {
+            const encodedName = encodeURIComponent(filename);
+            return `
+                <div class="image-card">
+                    <img src="/images/${encodedName}"
+                         alt="${filename}"
+                         loading="lazy"
+                         onclick="openLightbox('/images/${encodedName}')">
+                    <div class="info">
+                        <span class="code-label">#${code}</span>
+                        <a href="/download/${encodedName}" class="btn btn-outline" download>⬇</a>
+                    </div>
+                </div>
+            `;
+        }
+
+        function addToNewGroup() {
+            if (currentResults.length === 0) {
+                doSearch().then(() => {
+                    if (currentResults.length > 0) createGroup();
+                });
+                return;
+            }
+            createGroup();
+        }
+
+        function createGroup() {
+            if (currentResults.length === 0) return;
+            groupCounter++;
+            const codes = searchInput.value.trim();
+            groups.push({
+                id: groupCounter,
+                name: `Group ${groupCounter} (${codes})`,
+                results: [...currentResults]
+            });
+            renderGroups();
+
+            // Clear search results area
+            document.getElementById('searchResults').innerHTML = '';
+            currentResults = [];
+        }
+
+        function renderGroups() {
+            const container = document.getElementById('groups');
+            if (groups.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            let html = '';
+            for (const g of groups) {
+                html += `
+                    <div class="group">
+                        <div class="group-header">
+                            <span class="group-title">${g.name} — ${g.results.length} images</span>
+                            <div class="group-actions">
+                                <button class="btn btn-green" onclick="downloadGroupZip(${g.id})">⬇ Download ZIP</button>
+                                <button class="btn btn-red" onclick="removeGroup(${g.id})">✕ Remove</button>
+                            </div>
+                        </div>
+                        <div class="image-grid">
+                `;
+                for (const r of g.results) {
+                    html += imageCardHTML(r.filename, r.code);
+                }
+                html += '</div></div>';
+            }
+            container.innerHTML = html;
+        }
+
+        async function downloadGroupZip(groupId) {
+            const group = groups.find(g => g.id === groupId);
+            if (!group) return;
+
+            const filenames = group.results.map(r => r.filename);
+            const resp = await fetch('/download_zip', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({filenames, group_name: group.name})
+            });
+            const blob = await resp.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = group.name.replace(/[^\w\-]/g, '_') + '.zip';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function removeGroup(groupId) {
+            groups = groups.filter(g => g.id !== groupId);
+            renderGroups();
+        }
+
+        function openLightbox(src) {
+            document.getElementById('lightboxImg').src = src;
+            document.getElementById('lightbox').classList.add('active');
+        }
+
+        function closeLightbox() {
+            document.getElementById('lightbox').classList.remove('active');
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') closeLightbox();
+        });
+    </script>
+</body>
+</html>
